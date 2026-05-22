@@ -1,0 +1,6 @@
+build/
+.DS_Store
+*.wav
+*.a
+*.o
+*.dSYM/
