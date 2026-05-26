@@ -11,6 +11,7 @@ juce_add_console_app(HelloJUCE
 target_sources(HelloJUCE
     PRIVATE
         Main.cpp
+        Delay.cpp
 )
 
 target_compile_definitions(HelloJUCE

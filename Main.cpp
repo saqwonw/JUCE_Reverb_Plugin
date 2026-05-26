@@ -1,16 +1,44 @@
-#include <juce_core/juce_core.h>
-#include "ReverbSettings.h"
-#include <juce_audio_basics/juce_audio_basics.h>
-#include <juce_audio_formats/juce_audio_formats.h>
+#include "Delay.h"
+bool writeToFile(
+    juce::AudioBuffer<float>& buffer,
+    int sampleRate, 
+    const juce::File& outputFile = juce::File::getCurrentWorkingDirectory().getChildFile("delay_test.wav"), 
+    int bitsPerSample = 16, 
+    juce::StringPairArray metaData = {}, 
+    int quality = 0)
+{
+    juce::WavAudioFormat wavFormat;
+
+    outputFile.deleteFile();
+
+    std::unique_ptr<juce::FileOutputStream> os(outputFile.createOutputStream());
+
+    if(os == nullptr)
+        return false;
+
+    std::unique_ptr<juce::AudioFormatWriter> writer(
+            wavFormat.createWriterFor(
+                os.get(),
+                sampleRate,
+                buffer.getNumChannels(),
+                bitsPerSample,
+                metaData,
+                quality)
+            );
+
+    if(writer == nullptr)
+        return false;
+
+    os.release();
+    
+    writer->writeFromAudioSampleBuffer(buffer, 0, buffer.getNumSamples());
+
+    return true;
+}
+
 
 int main()
 {
-    ReverbSettings settings;
-    settings.setDamping(0.3f);
-    settings.setDamping(0.3f);
-    settings.setWetLevel(0.6f);
-    settings.printSettings();
-
     const int sampleRate = 44100;
     const int lengthInSeconds = 3;
     const int totalSamples = sampleRate * lengthInSeconds;
@@ -25,52 +53,22 @@ int main()
 
     const int delaySamples = sampleRate / 2; //half-second delay
     const float feedback = 0.5f;
-
-
-    //Simple delay effect
-    for (int channel = 0; channel < numChannels; channel++)
-    {
-        auto* samples = buffer.getWritePointer(channel);
-
-        for (int i = delaySamples; i < totalSamples; i++)
-        {
-            samples[i] += samples[i - delaySamples] * feedback;
-        }
-    }
-
-    juce::WavAudioFormat wavFormat;
-
-    juce::File outputFile = juce::File::getCurrentWorkingDirectory().getChildFile("delay_test.wav");
-
-    outputFile.deleteFile();
     
-    std::unique_ptr<juce::FileOutputStream> outputStream(outputFile.createOutputStream());
+    Delay delay(delaySamples, feedback);
 
-
-    if(outputStream == nullptr)
+    delay.applyEffect(buffer);
+    
+    if(writeToFile(buffer, sampleRate))
     {
-        return 1;
+        std::cout << "Successfully wrote to wave file" << std::endl;
     }
-
-    std::unique_ptr<juce::AudioFormatWriter> writer(
-            wavFormat.createWriterFor(
-                outputStream.get(),
-                sampleRate,
-                numChannels,
-                16,
-                {},
-                0
-                )
-            );
-
-    if (writer == nullptr)
+    else
     {
-        return 1;
+        std::cout << "Rejected write to wave file" << std::endl;
     }
+ }
 
-    outputStream.release();
 
-    writer->writeFromAudioSampleBuffer(buffer, 0, totalSamples);
 
-    return 0;
-}
+
+
